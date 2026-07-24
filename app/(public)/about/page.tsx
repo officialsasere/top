@@ -13,10 +13,10 @@ export const metadata: Metadata = {
 
 const team = [
   {
-    name: "Omotayo Dosunmu",
-    role: "Founder & CEO",
-    location: "Lagos",
-    bio: "15+ years in luxury real estate. Director at a top Nigerian property firm.",
+   name: "Omotayo Dosunmu",
+  role: "Lead Consultant",
+  location: "Lagos, Nigeria",
+  bio: "A seasoned real estate professional with over 15 years of experience in luxury property advisory, investment, and development. Experienced in delivering premium real estate solutions and market insights for high-value clients.",
     image: "https://res.cloudinary.com/dqzsdgugd/image/upload/v1780909794/IMG-118_vghhjy.jpg",
   },
   {
@@ -51,7 +51,7 @@ const values = [
 
 const stats = [
   { value: "2009", label: "Founded", suffix: "" },
-  { value: "₦200B", label: "Transactions", suffix: "+" },
+  { value: "₦20B", label: "Transactions", suffix: "+" },
   { value: "2,000", label: "Clients Served", suffix: "+" },
   { value: "15", label: "Years of Excellence", suffix: "+" },
 ];
@@ -130,7 +130,7 @@ export default function AboutPage() {
                 />
               </div>
               <div className="absolute -bottom-6 -left-6 bg-white rounded-2xl shadow-luxury p-5">
-                <p className="font-display font-bold text-3xl text-forest">₦200B+</p>
+                <p className="font-display font-bold text-3xl text-forest">₦20B+</p>
                 <p className="text-gray-500 text-xs">In transactions completed</p>
               </div>
             </div>
@@ -150,7 +150,7 @@ export default function AboutPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {values.map((value, i) => (
               <div key={i} className="bg-white rounded-2xl p-6 shadow-luxury hover:shadow-card-hover transition-all hover:-translate-y-1">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-forest to-green-mid flex items-center justify-center mb-4">
+                <div className="w-12 h-12 rounded-xl bg-linear-to-br from-forest to-green-mid flex items-center justify-center mb-4">
                   <value.icon size={22} className="text-white" />
                 </div>
                 <h3 className="font-display font-semibold text-forest mb-2">{value.title}</h3>

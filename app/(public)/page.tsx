@@ -8,7 +8,7 @@ import StatsBar from "@/components/ui/StatsBar";
 
 const stats = [
   { value: "500", label: "Premium Listings", suffix: "+" },
-  { value: "₦200B", label: "Property Portfolio", suffix: "+" },
+  { value: "₦40B", label: "Property Portfolio", suffix: "+" },
   { value: "2,000", label: "Happy Clients", suffix: "+" },
   { value: "15", label: "Years of Excellence", suffix: "+" },
 ];
