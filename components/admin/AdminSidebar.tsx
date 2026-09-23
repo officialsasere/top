@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { LayoutDashboard, Building2, PlusCircle, LogOut, X, Menu } from "lucide-react";
 import { useState } from "react";
 import Image from "next/image";
@@ -14,15 +14,19 @@ const navItems = [
 
 export default function AdminSidebar() {
   const pathname = usePathname();
-  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isActive = (href: string, exact: boolean) =>
     exact ? pathname === href : pathname.startsWith(href);
 
   const handleLogout = async () => {
-    await fetch("/api/admin/logout", { method: "POST" });
-    router.push("/admin/login");
+    try {
+      await fetch("/api/admin/logout", { method: "POST" });
+    } finally {
+      // Full navigation, not router.push — avoids the client router serving a
+      // stale cached (still-authenticated) copy of an admin page after logout.
+      window.location.href = "/admin/login";
+    }
   };
 
   return (

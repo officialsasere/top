@@ -6,9 +6,18 @@ import { MapPin, Bed, Bath, Maximize2, Calendar, CheckCircle2, ArrowLeft, Messag
 import type { Metadata } from "next";
 import PropertyCard from "@/components/ui/PropertyCard";
 import ImageLoader from "@/components/ui/ImageLoader";
+import PricingOptionsCard from "@/components/ui/PricingOptionsCard";
+import PriceIncreaseNotice from "@/components/ui/PriceIncreaseNotice";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+function formatPriceIncreaseDate(dateStr?: string): string | null {
+  if (!dateStr) return null;
+  const target = new Date(`${dateStr}T00:00:00`);
+  if (isNaN(target.getTime()) || target.getTime() <= Date.now()) return null;
+  return target.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+}
 
 interface Props { params: Promise<{ id: string }> }
 
@@ -28,6 +37,7 @@ export default async function PropertyDetailPage({ params }: Props) {
     `Hello, I'm interested in: ${property.title} (${property.price}). Please provide more details.`
   );
   const whatsappUrl = `https://wa.me/${property.agent.whatsapp}?text=${whatsappMsg}`;
+  const priceIncreaseFormatted = formatPriceIncreaseDate(property.priceIncreaseDate);
 
   const allProps = await getAllProperties();
   const related  = allProps
@@ -171,6 +181,8 @@ export default async function PropertyDetailPage({ params }: Props) {
               </div>
             )}
 
+            <PricingOptionsCard prices={property.prices} />
+
             {/* Description */}
             <div className="mb-8">
               <h2 className="font-display font-semibold text-xl mb-4" style={{ color: "#0A4D2E" }}>
@@ -223,6 +235,8 @@ export default async function PropertyDetailPage({ params }: Props) {
           {/* Sidebar */}
           <div>
             <div className="sticky" style={{ top: "96px" }}>
+              <PriceIncreaseNotice formattedDate={priceIncreaseFormatted} />
+
               <div className="rounded-2xl p-6 mb-4"
                 style={{ background: "white", boxShadow: "0 4px 24px rgba(10,77,46,0.10), 0 1px 6px rgba(0,0,0,0.04)", border: "1px solid #f0fdf4" }}>
                 <p className="text-xs uppercase tracking-wider mb-1" style={{ color: "#9ca3af" }}>Starting from</p>

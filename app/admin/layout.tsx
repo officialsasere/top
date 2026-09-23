@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: { default: "Admin Portal", template: "%s | Naija Realty Admin" },
+  title: { default: "Admin Portal", template: "%s | Top Properties Nigeria Admin" },
   robots: { index: false, follow: false },
 };
 

@@ -38,6 +38,7 @@ export default async function EditPropertyPage({ params }: Props) {
         title: property.title,
         price: property.price,
         priceRaw: property.priceRaw,
+        prices: property.prices?.length ? property.prices : [{ label: "", price: property.price, priceRaw: property.priceRaw }],
         location: property.location,
         state: property.state,
         shortDesc: property.shortDesc,
@@ -52,6 +53,8 @@ export default async function EditPropertyPage({ params }: Props) {
         images: property.images ?? [],
         featured: property.featured,
         agent: property.agent,
+        instagramUrl: property.instagramUrl ?? "",
+        priceIncreaseDate: property.priceIncreaseDate ?? "",
       }
     : { id };
 

@@ -7,11 +7,20 @@ import {
   Video
 } from "lucide-react";
 
+export interface PriceOption {
+  label: string;
+  price: string;
+  priceRaw: number;
+}
+
 export interface PropertyFormData {
   id: string;
   title: string;
+  /** Card / sort price — kept in sync with prices[0], not directly editable. */
   price: string;
   priceRaw: number;
+  /** All price options for this property (e.g. by plot size). Always has at least one entry. */
+  prices: PriceOption[];
   location: string;
   state: string;
   shortDesc: string;
@@ -27,10 +36,13 @@ export interface PropertyFormData {
   featured: boolean;
   agent: { name: string; phone: string; whatsapp: string };
   instagramUrl: string;
+  /** ISO date (YYYY-MM-DD), or "" to disable. Shows a "price increases on" notice on the site. */
+  priceIncreaseDate: string;
 }
 
 const EMPTY: PropertyFormData = {
   id: "", title: "", price: "", priceRaw: 0,
+  prices: [{ label: "", price: "", priceRaw: 0 }],
   location: "", state: "",
   shortDesc: "", fullDesc: "",
   type: "land", status: "for-sale",
@@ -39,6 +51,7 @@ const EMPTY: PropertyFormData = {
   featured: false,
   agent: { name: "Omotayo Dosunmu", phone: "+2347067882908", whatsapp: "2347067882908" },
   instagramUrl: "",
+  priceIncreaseDate: "",
 };
 
 const STATES = [
@@ -47,6 +60,22 @@ const STATES = [
 ];
 
 const MAX_IMAGES = 4;
+// No cap on price options — a property can list as many price tiers as it needs.
+
+const PRICE_STATUSES = ["Coming Soon", "Sold Out"] as const;
+type PriceMode = "price" | (typeof PRICE_STATUSES)[number];
+
+function formatNaira(digits: string): string {
+  if (!digits) return "";
+  return `₦${Number(digits).toLocaleString("en-US")}`;
+}
+
+function priceTierMode(tier: PriceOption): PriceMode {
+  const p = tier.price.trim().toLowerCase();
+  if (p === "coming soon") return "Coming Soon";
+  if (p === "sold out") return "Sold Out";
+  return "price";
+}
 
 interface Props {
   initialData?: Partial<PropertyFormData>;
@@ -57,12 +86,19 @@ interface Props {
 export default function PropertyForm({ initialData, mode, propertyId }: Props) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [form, setForm] = useState<PropertyFormData>({ ...EMPTY, ...initialData });
+  const [form, setForm] = useState<PropertyFormData>(() => {
+    const merged = { ...EMPTY, ...initialData };
+    if (!merged.prices || merged.prices.length === 0) {
+      merged.prices = [{ label: "", price: merged.price, priceRaw: merged.priceRaw }];
+    }
+    return merged;
+  });
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [priceIncreaseEnabled, setPriceIncreaseEnabled] = useState(() => Boolean(initialData?.priceIncreaseDate));
   const [newFeature, setNewFeature] = useState("");
 
   const set = (field: keyof PropertyFormData, value: any) =>
@@ -70,6 +106,11 @@ export default function PropertyForm({ initialData, mode, propertyId }: Props) {
 
   const setAgent = (field: keyof PropertyFormData["agent"], value: string) =>
     setForm(prev => ({ ...prev, agent: { ...prev.agent, [field]: value } }));
+
+  const togglePriceIncrease = (enabled: boolean) => {
+    setPriceIncreaseEnabled(enabled);
+    if (!enabled) set("priceIncreaseDate", "");
+  };
 
   const handleTitleChange = (val: string) => {
     set("title", val);
@@ -84,32 +125,33 @@ export default function PropertyForm({ initialData, mode, propertyId }: Props) {
   //   if (!isNaN(num)) set("priceRaw", num);
   // };
 
-  const handlePriceChange = (val: string) => {
-  // If user clears the field entirely, reset
-  if (!val || val === "₦") {
-    set("price", "");
-    set("priceRaw", 0);
-    return;
-  }
+  // Keep the top-level price/priceRaw (used by the card, admin table, and price sort)
+  // always mirroring the first price option.
+  const syncPrices = (prices: PriceOption[]) =>
+    setForm(prev => ({ ...prev, prices, price: prices[0]?.price ?? "", priceRaw: prices[0]?.priceRaw ?? 0 }));
 
-  // Allow special strings like "COMING SOON", "SALES CLOSED"
-  const isSpecial = /[a-zA-Z]/.test(val);
-  if (isSpecial) {
-    set("price", val.toUpperCase());
-    set("priceRaw", 0);
-    return;
-  }
+  const addPriceOption = () => {
+    syncPrices([...form.prices, { label: "", price: "", priceRaw: 0 }]);
+  };
 
-  // Strip everything except digits
-  const digits = val.replace(/[^0-9]/g, "");
-  if (!digits) return;
+  const removePriceOption = (idx: number) => {
+    if (form.prices.length <= 1) return;
+    syncPrices(form.prices.filter((_, i) => i !== idx));
+  };
 
-  const num = Number(digits);
-  // Format with commas: ₦4,500,000
-  const formatted = "₦" + num.toLocaleString("en-NG");
-  set("price", formatted);
-  set("priceRaw", num);
-};
+  const updatePriceLabel = (idx: number, val: string) =>
+    syncPrices(form.prices.map((t, i) => (i === idx ? { ...t, label: val } : t)));
+
+  const updatePriceValue = (idx: number, val: string) => {
+    const digits = val.replace(/[^0-9]/g, "");
+    const num = digits ? Number(digits) : 0;
+    syncPrices(form.prices.map((t, i) => (i === idx ? { ...t, price: formatNaira(digits), priceRaw: num } : t)));
+  };
+
+  const setPriceMode = (idx: number, mode: PriceMode) =>
+    syncPrices(form.prices.map((t, i) =>
+      i === idx ? { ...t, price: mode === "price" ? "" : mode, priceRaw: 0 } : t
+    ));
 
   const addFeature = () => {
     const f = newFeature.trim();
@@ -185,6 +227,10 @@ export default function PropertyForm({ initialData, mode, propertyId }: Props) {
     if (!form.location.trim()) { setError("Location is required"); return; }
     if (!form.state) { setError("Please select a state"); return; }
     if (form.images.length === 0) { setError("Please upload at least one image"); return; }
+    if (form.prices.length === 0) { setError("Please add at least one price option"); return; }
+    if (form.prices.some(t => !t.label.trim())) { setError("Please give every price option a label (e.g. \"300 sqm\")"); return; }
+    if (form.prices.some(t => !t.price.trim())) { setError("Please enter a price for every price option"); return; }
+    if (priceIncreaseEnabled && !form.priceIncreaseDate) { setError("Please pick a date for the price increase, or turn off the price increase notice"); return; }
 
     setSaving(true);
     const url = mode === "create" ? "/api/properties" : `/api/properties/${propertyId}`;
@@ -338,15 +384,6 @@ export default function PropertyForm({ initialData, mode, propertyId }: Props) {
               placeholder="e.g. Oakville Green Estate" required />
           </div>
           <div>
-            <Label>Price *</Label>
-            <input className={inputCls} style={inputStyle} {...focusStyle}
-              value={form.price} onChange={e => handlePriceChange(e.target.value)}
-              placeholder="Type amount e.g. 4500000 or COMING SOON" required />
-               <p className="text-xs mt-1" style={{ color: "#9ca3af" }}>
-    ₦ sign and commas are added automatically
-  </p>
-          </div>
-          <div>
             <Label>Type *</Label>
             <select className={inputCls} style={inputStyle} {...focusStyle}
               value={form.type} onChange={e => set("type", e.target.value as any)} required>
@@ -415,6 +452,97 @@ export default function PropertyForm({ initialData, mode, propertyId }: Props) {
               <p className="text-xs" style={{ color: "#9ca3af" }}>Featured properties appear on the homepage</p>
             </div>
           </div>
+        </div>
+      </Card>
+
+      {/* Pricing */}
+      <Card title="Pricing">
+        <p className="text-xs mb-4" style={{ color: "#9ca3af" }}>
+          Just type the number (e.g. 12000000) — the ₦ symbol and commas are added automatically.
+          Use &ldquo;Coming Soon&rdquo; or &ldquo;Sold Out&rdquo; instead when a size doesn&apos;t have a live price yet. Add
+          several options if this property has multiple sizes; the first one is what appears on
+          the property card.
+        </p>
+        <div className="space-y-3">
+          {form.prices.map((tier, i) => {
+            const mode = priceTierMode(tier);
+            return (
+              <div key={i} className="flex items-start gap-3">
+                <div className="w-7 h-11 flex items-center justify-center shrink-0">
+                  <span className="text-xs font-semibold px-2 py-1 rounded-lg"
+                    style={{ background: i === 0 ? "#0A4D2E" : "#f3f4f6", color: i === 0 ? "white" : "#9ca3af" }}>
+                    {i + 1}
+                  </span>
+                </div>
+                <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input className={inputCls} style={inputStyle} {...focusStyle}
+                    value={tier.label} onChange={e => updatePriceLabel(i, e.target.value)}
+                    placeholder="e.g. 300 sqm" required />
+
+                  <div>
+                    <div className="flex gap-1.5 mb-2">
+                      {(["price", ...PRICE_STATUSES] as PriceMode[]).map(opt => {
+                        const active = mode === opt;
+                        return (
+                          <button key={opt} type="button" onClick={() => setPriceMode(i, opt)}
+                            className="flex-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap"
+                            style={{ background: active ? "#0A4D2E" : "#f3f4f6", color: active ? "white" : "#6b7280" }}>
+                            {opt === "price" ? "Price" : opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {mode === "price" ? (
+                      <input className={inputCls} style={inputStyle} {...focusStyle}
+                        value={tier.price} onChange={e => updatePriceValue(i, e.target.value)}
+                        inputMode="numeric" placeholder="e.g. 12000000" required />
+                    ) : (
+                      <div className="px-4 py-3 rounded-xl text-sm font-semibold text-center"
+                        style={{ background: "#fffbeb", color: "#92400e", border: "1px dashed #fcd34d" }}>
+                        {mode}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <button type="button" onClick={() => removePriceOption(i)}
+                  disabled={form.prices.length <= 1}
+                  className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-all hover:scale-105 disabled:opacity-30 disabled:hover:scale-100"
+                  style={{ background: "#fef2f2", color: "#dc2626" }}>
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        <button type="button" onClick={addPriceOption}
+          className="mt-4 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all hover:scale-105"
+          style={{ background: "#f0fdf4", color: "#0A4D2E", border: "1px dashed #bbf7d0" }}>
+          <Plus size={15} /> Add another price option
+        </button>
+
+        {/* Price increase notice */}
+        <div className="mt-5 pt-5" style={{ borderTop: "1px solid #f0fdf4" }}>
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={() => togglePriceIncrease(!priceIncreaseEnabled)}
+              className="w-12 h-6 rounded-full transition-all relative shrink-0"
+              style={{ background: priceIncreaseEnabled ? "#d97706" : "#d1d5db" }}>
+              <div className="w-5 h-5 rounded-full bg-white absolute top-0.5 shadow-sm transition-all"
+                style={{ left: priceIncreaseEnabled ? "calc(100% - 22px)" : "2px" }} />
+            </button>
+            <div>
+              <p className="text-sm font-medium" style={{ color: "#374151" }}>This price will increase soon</p>
+              <p className="text-xs" style={{ color: "#9ca3af" }}>Shows an info notice on the listing with the date it takes effect</p>
+            </div>
+          </div>
+
+          {priceIncreaseEnabled && (
+            <div className="mt-3 max-w-xs">
+              <Label>Price increases on</Label>
+              <input type="date" className={inputCls} style={inputStyle} {...focusStyle}
+                value={form.priceIncreaseDate} onChange={e => set("priceIncreaseDate", e.target.value)}
+                min={new Date().toISOString().slice(0, 10)} required />
+            </div>
+          )}
         </div>
       </Card>
 
